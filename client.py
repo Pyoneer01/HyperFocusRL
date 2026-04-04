@@ -55,7 +55,7 @@ class MyEnv(
             Dictionary representation suitable for JSON encoding
         """
         return {
-            "message": action.message,
+            "current_tab": action.switch_tab,
         }
 
     def _parse_result(self, payload: Dict) -> StepResult[MyObservation]:
@@ -70,8 +70,8 @@ class MyEnv(
         """
         obs_data = payload.get("observation", {})
         observation = MyObservation(
-            echoed_message=obs_data.get("echoed_message", ""),
-            message_length=obs_data.get("message_length", 0),
+            current_tab=obs_data.get("current_tab", ""),
+            time_spent=obs_data.get("time_spent", 0),
             done=payload.get("done", False),
             reward=payload.get("reward"),
             metadata=obs_data.get("metadata", {}),

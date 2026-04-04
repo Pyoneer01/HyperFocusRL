@@ -60,9 +60,17 @@ class MyEnvironment(Environment):
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count += 1
 
+        #prev_code
+        # return MyObservation(
+        #     echoed_message="My Env environment ready!",
+        #     message_length=0,
+        #     done=False,
+        #     reward=0.0,
+        # )
+
         return MyObservation(
-            echoed_message="My Env environment ready!",
-            message_length=0,
+            current_tab="home",
+            time_spent=0,
             done=False,
             reward=0.0,
         )
@@ -79,18 +87,31 @@ class MyEnvironment(Environment):
         """
         self._state.step_count += 1
 
-        message = action.message
-        length = len(message)
+        #prev_code
+        # message = action.message
+        # length = len(message)
 
-        # Simple reward: longer messages get higher rewards
-        reward = length * 0.1
+        # # Simple reward: longer messages get higher rewards
+        # reward = length * 0.1
 
+        # return MyObservation(
+        #     echoed_message=message,
+        #     message_length=length,
+        #     done=False,
+        #     reward=reward,
+        #     metadata={"original_message": message, "step": self._state.step_count},
+        # )
+
+        current_tab = action.switch_tab
+        time_spent = self._state.step_count * 10  # example: time spent increases by 10 seconds each step
+        reward = self.validate_tab(current_tab, time_spent)  # example: time_spent increases by 10 seconds each step
+        
         return MyObservation(
-            echoed_message=message,
-            message_length=length,
+            current_tab=current_tab,
+            time_spent=time_spent,
             done=False,
             reward=reward,
-            metadata={"original_message": message, "step": self._state.step_count},
+            metadata ={"current_tab": current_tab, "time_spent": time_spent, "step": self._state.step_count},
         )
 
     @property
@@ -102,3 +123,15 @@ class MyEnvironment(Environment):
             Current State with episode_id and step_count
         """
         return self._state
+    
+    def validate_tab(self, tab_name: str, time_spent: int) -> int:
+
+        useful_tabs = ["home", "leetcode", "geeksforgeeks", "w3schools"]
+        distacting_tabs = ["facebook", "twitter", "instagram", "netflix", "youtube"]
+        
+        if tab_name in useful_tabs:
+            return 1*(time_spent//60)  # reward 1 point for every minute spent on useful tabs
+        elif tab_name in distacting_tabs:
+            return -1*(time_spent//60)  # penalize 1 point for every minute spent on distracting tabs
+        else:
+            return 0  # no reward or penalty for other tabs
