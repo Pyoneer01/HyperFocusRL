@@ -55,8 +55,8 @@ class MyEnv(
             Dictionary representation suitable for JSON encoding
         """
         return {
-            "current_tab": action.switch_tab,
-            "stay_seconds": getattr(action, "stay_seconds", 10),  # optional field for step duration
+            "switch_tab": action.switch_tab,
+            "stay_time": getattr(action, "stay_time", 10),  # optional field for step duration
         }
 
     def _parse_result(self, payload: Dict) -> StepResult[MyObservation]:
@@ -73,6 +73,9 @@ class MyEnv(
         observation = MyObservation(
             current_tab=obs_data.get("current_tab", ""),
             time_spent=obs_data.get("time_spent", 0),
+            step_count=obs_data.get("step_count", 0),
+            elapsed_time=obs_data.get("elapsed_time", 0),
+            prev_tab=obs_data.get("prev_tab", ""),
             done=payload.get("done", False),
             reward=payload.get("reward"),
             metadata=obs_data.get("metadata", {}),

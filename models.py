@@ -18,7 +18,7 @@ class MyAction(Action):
     
 
     switch_tab: str = Field(default="home", description="Tab to switch to")
-    stay_seconds: int = Field(
+    stay_time: int = Field(
         default=10,
         ge=1,
         description="Requested duration to stay on the tab (seconds)",

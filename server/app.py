@@ -37,7 +37,7 @@ except Exception as e:  # pragma: no cover
 
 try:
     from my_env.models import MyAction, MyObservation
-    from .my_env_environment import MyEnvironment
+    from my_env.server.my_env_environment import MyEnvironment
 except ModuleNotFoundError:
     from models import MyAction, MyObservation
     from server.my_env_environment import MyEnvironment
