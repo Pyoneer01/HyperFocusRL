@@ -43,12 +43,21 @@ class MyEnvironment(Environment):
     # Set to True if your environment isolates state between instances.
     # When True, multiple WebSocket clients can connect simultaneously, each
     # getting their own environment instance (when using factory mode in app.py).
+
     SUPPORTS_CONCURRENT_SESSIONS: bool = True
+    MAX_STEPS: int = 50
+    STEP_SECONDS: int = 10
+    USEFUL_TABS = ("home", "leetcode", "geeksforgeeks", "w3schools")
+    DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
     def __init__(self):
         """Initialize the my_env environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count = 0
+        self.current_tab = "home"
+        self.time_on_current = 0
+        self.elapsed_time = 0    #time since beginning of episode
+        self.step_seconds = self.STEP_SECONDS # initial step duration, can be overridden by action
 
     def reset(self) -> MyObservation:
         """
@@ -59,18 +68,15 @@ class MyEnvironment(Environment):
         """
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count += 1
-
-        #prev_code
-        # return MyObservation(
-        #     echoed_message="My Env environment ready!",
-        #     message_length=0,
-        #     done=False,
-        #     reward=0.0,
-        # )
+        self.current_tab = "home"
+        self.time_on_current = 0
+        self.elapsed_time = 0
 
         return MyObservation(
             current_tab="home",
             time_spent=0,
+            step_count=self._state.step_count,
+            elapsed_time=self.elapsed_time,
             done=False,
             reward=0.0,
         )
@@ -87,31 +93,40 @@ class MyEnvironment(Environment):
         """
         self._state.step_count += 1
 
-        #prev_code
-        # message = action.message
-        # length = len(message)
+        self.time_on_current += self.step_seconds
+        self.elapsed_time += self.step_seconds
 
-        # # Simple reward: longer messages get higher rewards
-        # reward = length * 0.1
+        prev_tab = self.current_tab
+        prev_time = self.time_on_current
 
-        # return MyObservation(
-        #     echoed_message=message,
-        #     message_length=length,
-        #     done=False,
-        #     reward=reward,
-        #     metadata={"original_message": message, "step": self._state.step_count},
-        # )
+        next_tab = action.switch_tab
+        switched = next_tab != self.current_tab
+        self.step_seconds = getattr(action, "stay_seconds", self.STEP_SECONDS) # step duration for next tab, fallback is default STEP_SECONDS
 
-        current_tab = action.switch_tab
-        time_spent = self._state.step_count * 10  # example: time spent increases by 10 seconds each step
-        reward = self.validate_tab(current_tab, time_spent)  # example: time_spent increases by 10 seconds each step
+        if switched:
+            self.current_tab = next_tab
+            self.time_on_current = 0
+
+        prev_cat = "useful" if prev_tab in self.USEFUL_TABS else "distracting" if prev_tab in self.DISTRACTING_TABS else "neutral"
+        curr_cat = "useful" if self.current_tab in self.USEFUL_TABS else "distracting" if self.current_tab in self.DISTRACTING_TABS else "neutral"
+
+        reward = reward = self.compute_reward(
+            prev_tab_cat = prev_cat,
+            current_tab_cat = curr_cat,
+            time_spent = prev_time,
+            switched = switched
+        )
+
+        done = self._state.step_count >= self.MAX_STEPS
         
         return MyObservation(
-            current_tab=current_tab,
-            time_spent=time_spent,
-            done=False,
+            current_tab=self.current_tab,
+            time_spent=self.time_on_current,
+            step_count=self._state.step_count,
+            elapsed_time=self.elapsed_time,
+            done=done,
             reward=reward,
-            metadata ={"current_tab": current_tab, "time_spent": time_spent, "step": self._state.step_count},
+            metadata={"current_tab": self.current_tab, "time_spent": self.time_on_current, "step": self._state.step_count},
         )
 
     @property
@@ -124,14 +139,33 @@ class MyEnvironment(Environment):
         """
         return self._state
     
-    def validate_tab(self, tab_name: str, time_spent: int) -> int:
+    def compute_reward(self,
+        prev_tab_cat: str,
+        current_tab_cat: str,
+        time_spent: float,
+        switched: bool,
+        action: str = ""
+    ) -> float:
 
-        useful_tabs = ["home", "leetcode", "geeksforgeeks", "w3schools"]
-        distacting_tabs = ["facebook", "twitter", "instagram", "netflix", "youtube"]
+        reward = 0.0
+
+        # Steady reward based on current tab category
+        if current_tab_cat == "useful":
+            reward += 0.1
+        elif current_tab_cat == "distracting":
+            reward -= 0.1
         
-        if tab_name in useful_tabs:
-            return 1*(time_spent//60)  # reward 1 point for every minute spent on useful tabs
-        elif tab_name in distacting_tabs:
-            return -1*(time_spent//60)  # penalize 1 point for every minute spent on distracting tabs
-        else:
-            return 0  # no reward or penalty for other tabs
+        if switched:
+            #time based reward 
+            if prev_tab_cat == "useful":
+                reward += 0.02 * time_spent
+            elif prev_tab_cat == "distracting":
+                reward -= 0.03 * time_spent
+
+            #reward based on transition
+            if prev_tab_cat == "distraction" and current_tab_cat == "useful":
+                reward += 1.0
+            elif prev_tab_cat == "useful" and current_tab_cat == "distraction":
+                reward -= 1.0
+        
+        return reward

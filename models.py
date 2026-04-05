@@ -17,19 +17,20 @@ from pydantic import Field
 class MyAction(Action):
     
 
-    # prev_code
-    # Action for the My Env environment - just a message to echo.
-    # message: str = Field(..., description="Message to echo back")
-    
-    switch_tab : str = Field(default="home", description="Tab to switch to")
+    switch_tab: str = Field(default="home", description="Tab to switch to")
+    stay_seconds: int = Field(
+        default=10,
+        ge=1,
+        description="Requested duration to stay on the tab (seconds)",
+    )
 
 
 class MyObservation(Observation):
     """Observation from the My Env environment - the echoed message."""
 
-    #prev_code
-    # echoed_message: str = Field(default="", description="The echoed message")
-    # message_length: int = Field(default=0, description="Length of the echoed message")
 
-    current_tab : str = Field(default="home", description="Current browser tab of user")
-    time_spent : int = Field(default=0, description="Time spent on current tab in seconds")
+    prev_tab: str = Field(default="home", description="Previous browser tab of user")
+    current_tab: str = Field(default="home", description="Current browser tab of user")
+    time_spent: int = Field(default=0, description="Time spent on current tab in seconds")
+    step_count: int = Field(default=0, description="Number of steps in the episode")
+    elapsed_time: int = Field(default=0, description="Elapsed episode time in seconds")

@@ -56,6 +56,7 @@ class MyEnv(
         """
         return {
             "current_tab": action.switch_tab,
+            "stay_seconds": getattr(action, "stay_seconds", 10),  # optional field for step duration
         }
 
     def _parse_result(self, payload: Dict) -> StepResult[MyObservation]:
