@@ -108,7 +108,7 @@ openenv push --repo-id my-org/my-env --base-image custom-base:latest --private
 ```
 
 After deployment, your space will be available at:
-`https://huggingface.co/spaces/<repo-id>`
+`https://huggingface.co/spaces/codeOrDie007/HyperFocusRL`
 
 The deployed space includes:
 - **Web Interface** at `/web` - Interactive UI for exploring the environment
@@ -253,3 +253,16 @@ my_env/
     ├── app.py             # FastAPI application (HTTP + WebSocket endpoints)
     └── Dockerfile         # Container image definition
 ```
+title: HyperFocusRL
+emoji: 🚀
+colorFrom: red
+colorTo: red
+sdk: docker
+app_port: 8501
+tags:
+- streamlit
+pinned: false
+short_description: Simulating an RL browser tab environment
+license: apache-2.0
+---
+
