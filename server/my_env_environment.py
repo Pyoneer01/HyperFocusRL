@@ -50,57 +50,31 @@ class MyEnvironment(Environment):
     USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
     DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
-    TASK_CONFIGS = {
-        "task1_easy": {
-            "start_tab": "home",
-            "step_seconds": 10,
-            "max_steps": 20,
-        },
-        "task2_medium": {
-            "start_tab": "facebook",
-            "step_seconds": 10,
-            "max_steps": 25,
-        },
-        "task3_hard": {
-            "start_tab": "instagram",
-            "step_seconds": 10,
-            "max_steps": 30,
-        },
-    }
-
     def __init__(self):
         """Initialize the my_env environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count = 0
-        self.task_id = "task1_easy"
         self.current_tab = "home"
         self.time_on_current = 0
-        self.elapsed_time = 0    # time since beginning of episode
-        self.step_seconds = self.STEP_SECONDS  # initial step duration, can be overridden by action
-        self.max_steps = self.MAX_STEPS
+        self.elapsed_time = 0    #time since beginning of episode
+        self.step_seconds = self.STEP_SECONDS # initial step duration, can be overridden by action
 
-    def reset(self, task_id: str = "task1_easy") -> MyObservation:
+    def reset(self) -> MyObservation:
         """
-        Reset the environment for a specific task difficulty.
-
-        Args:
-            task_id: Indicates the environment difficulty/task configuration.
+        Reset the environment.
 
         Returns:
             MyObservation with a ready message
         """
-        config = self.TASK_CONFIGS.get(task_id, self.TASK_CONFIGS["task1_easy"])
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count += 1
-        self.task_id = task_id
-        self.current_tab = config["start_tab"]
+        self.current_tab = "home"
         self.time_on_current = 0
         self.elapsed_time = 0
-        self.step_seconds = config["step_seconds"]
-        self.max_steps = config["max_steps"]
+        self.step_seconds = self.STEP_SECONDS
 
         return MyObservation(
-            current_tab=self.current_tab,
+            current_tab="home",
             time_spent=0,
             step_count=self._state.step_count,
             elapsed_time=self.elapsed_time,
@@ -145,7 +119,7 @@ class MyEnvironment(Environment):
             switched = switched
         )
 
-        done = self._state.step_count >= self.max_steps
+        done = self._state.step_count >= self.MAX_STEPS
         
         print(self._state.step_count, self.time_on_current)
 

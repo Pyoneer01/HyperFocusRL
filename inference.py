@@ -58,7 +58,7 @@ def main():
     for task_id in ["task1_easy", "task2_medium", "task3_hard"]:
         print(f"[START] task={task_id} env=hyperfocus_env model=heuristic_baseline")
 
-        obs = env.reset(task_id=task_id)
+        obs = env.reset()
         done = False
         step = 0
         rewards = []

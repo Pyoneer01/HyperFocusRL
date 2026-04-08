@@ -57,6 +57,40 @@ That's it! The `MyEnv.from_docker_image()` method handles:
 - Connecting to the environment
 - Container cleanup when you call `close()`
 
+## Environment Details
+
+### Actions
+- `switch_tab`: String specifying the tab to switch to (e.g., "leetcode", "facebook", "home")
+- `stay_time`: Integer specifying how long to stay on the tab in seconds (minimum 1)
+
+### Observations
+Each observation contains:
+- `prev_tab`: The tab the user was on before the current action
+- `current_tab`: The current active tab
+- `time_spent`: Time spent on the current tab in seconds
+- `step_count`: Number of steps taken in the current episode
+- `elapsed_time`: Total time elapsed since episode start in seconds
+- `done`: Boolean indicating if the episode has ended
+- `reward`: The reward received for the last action
+
+### Rewards
+The reward system encourages productive behavior and penalizes distractions:
+
+- **Steady rewards** (applied every step based on current tab):
+  - Useful tabs (leetcode, geeksforgeeks, w3schools): +0.1
+  - Distracting tabs (facebook, twitter, instagram, netflix, youtube): -0.1
+  - Neutral tabs: 0.0
+
+- **Switching rewards** (applied when changing tabs):
+  - Time-based bonus/penalty for time spent on previous tab:
+    - Leaving useful tab: +0.02 × time_spent
+    - Leaving distracting tab: -0.03 × time_spent
+  - Transition rewards:
+    - From distracting to useful: +1.0
+    - From useful to distracting: -1.0
+
+Episodes end after 50 steps or when done is True.
+
 ## Building the Docker Image
 
 Before using the environment, you need to build the Docker image:
@@ -208,7 +242,7 @@ def run_episode(client_id: int):
     with MyEnv(base_url="http://localhost:8000") as env:
         result = env.reset()
         for i in range(10):
-            result = env.step(MyAction(message=f"Client {client_id}, step {i}"))
+            result = env.step(MyAction(switch_tab=f"tab_{client_id}", stay_time=i+1))
         return client_id, result.observation.message_length
 
 # Run 4 episodes concurrently
