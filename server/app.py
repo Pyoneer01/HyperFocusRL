@@ -42,12 +42,7 @@ app = create_app(
     max_concurrent_envs=1,
 )
 
-# ---------------------------------------------------------------------------
-# Remove default stateless /reset and /step routes so we can replace them
-# with stateful singleton-backed versions for HTTP interaction.
-# ---------------------------------------------------------------------------
-_routes_to_remove = {"/reset", "/step"}
-app.routes[:] = [r for r in app.routes if getattr(r, "path", None) not in _routes_to_remove]
+# ---------------
 
 # ---------------------------------------------------------------------------
 # Singleton environment for stateful HTTP endpoints
