@@ -1,10 +1,10 @@
 """
-Baseline inference script for the HyperFocus RL Environment.
+Baseline inference script for the Environment.
 
-Uses a HEURISTIC policy (Focus greedy algorithm) - NO LLM required.
+Uses a HEURISTIC policy (Focus greedy algorithm) 
 Deterministic, reproducible, fast (~seconds for all 3 tasks).
 
-Output format: [START]/[STEP]/[END] per hackathon spec.
+Output format: [START]/[STEP]/[END].
 """
 
 from __future__ import annotations
@@ -34,15 +34,13 @@ def baseline_policy(obs: MyObservation) -> MyAction:
 
     # Heuristic decisions
     if category == "distracting":
-        # Switch to useful tab immediately, short stay
-        next_tab = "leetcode"  # Default useful tab
+        next_tab = "leetcode"  
         stay_time = 5
     elif category == "useful":
-        # Stay on useful tab, longer time
+        
         next_tab = current_tab
-        stay_time = 20  # Stay longer
-    else:  # neutral
-        # Switch to useful tab
+        stay_time = 20  
+    else:  
         next_tab = "leetcode"
         stay_time = 10
 
@@ -71,14 +69,14 @@ def main():
             rewards.append(reward)
             step += 1
 
-            error = "null"  # No error handling in this simple env
+            error = "null"  
             print(
                 f"[STEP]  step={step} action={action.switch_tab} "
                 f"reward={reward:.2f} done={str(done).lower()} error={error}"
             )
 
         final_score = rewards[-1] if (done and rewards) else 0.0
-        success = done  # Assume success if completed
+        success = done  
         rewards_str = ",".join(f"{r:.2f}" for r in rewards)
 
         print(
