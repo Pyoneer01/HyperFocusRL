@@ -65,7 +65,7 @@ async def reset_handler(
 
     loop = asyncio.get_event_loop()
     observation = await loop.run_in_executor(
-        None, lambda: _env.reset(task_id=task_id)
+        None, lambda: _env.reset()
     )
 
     obs_dict = (
