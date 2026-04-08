@@ -1,6 +1,6 @@
 ---
-title: My Env Environment Server
-emoji: 🏀
+title: HyperFocusRL
+emoji: 🧠
 colorFrom: indigo
 colorTo: indigo
 sdk: docker
@@ -9,40 +9,46 @@ app_port: 8000
 base_path: /web
 tags:
   - openenv
+  - reinforcement-learning
+  - browser-management
 ---
 
-# My Env Environment
+# HyperFocusRL
 
-A simple test environment that echoes back messages. Perfect for testing the env APIs as well as demonstrating environment usage patterns.
+A reinforcement learning environment for browser tab management, simulating user focus and productivity. The environment allows agents to learn optimal strategies for switching between tabs and managing time spent on each, rewarding focused behavior and penalizing distractions.
 
 ## Quick Start
 
-The simplest way to use the My Env environment is through the `MyEnv` class:
+The simplest way to use the HyperFocusRL environment is through the `MyEnv` class:
 
 ```python
 from my_env import MyAction, MyEnv
 
 try:
     # Create environment from Docker image
-    my_envenv = MyEnv.from_docker_image("my_env-env:latest")
+    my_env = MyEnv.from_docker_image("my_env-env:latest")
 
     # Reset
-    result = my_envenv.reset()
-    print(f"Reset: {result.observation.echoed_message}")
+    result = my_env.reset()
+    print(f"Reset: Current tab: {result.observation.current_tab}, Time spent: {result.observation.time_spent}")
 
-    # Send multiple messages
-    messages = ["Hello, World!", "Testing echo", "Final message"]
+    # Perform actions
+    actions = [
+        MyAction(switch_tab="work", stay_time=30),
+        MyAction(switch_tab="social", stay_time=10),
+        MyAction(switch_tab="work", stay_time=60)
+    ]
 
-    for msg in messages:
-        result = my_envenv.step(MyAction(message=msg))
-        print(f"Sent: '{msg}'")
-        print(f"  → Echoed: '{result.observation.echoed_message}'")
-        print(f"  → Length: {result.observation.message_length}")
+    for action in actions:
+        result = my_env.step(action)
+        print(f"Switched to: '{action.switch_tab}' for {action.stay_time}s")
+        print(f"  → Current tab: '{result.observation.current_tab}'")
+        print(f"  → Time spent: {result.observation.time_spent}")
         print(f"  → Reward: {result.reward}")
 
 finally:
     # Always clean up
-    my_envenv.close()
+    my_env.close()
 ```
 
 That's it! The `MyEnv.from_docker_image()` method handles:
