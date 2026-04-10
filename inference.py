@@ -47,10 +47,12 @@ MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 # Task and environment configuration
 TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard"]
 BENCHMARK = os.getenv("BENCHMARK_NAME", "hyperfocus_env")
-MAX_STEPS_PER_TASK = 20
+MAX_STEPS_PER_TASK = 10
 TEMPERATURE = 0.7
 MAX_TOKENS = 150
 SUCCESS_SCORE_THRESHOLD = 0.1  # Adjust based on your reward distribution
+_MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
+MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
 
 # Useful and distracting tabs (for context in LLM prompt)
 USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
@@ -167,7 +169,7 @@ def main() -> None:
         raise RuntimeError("IMAGE_NAME must be set for Docker-based environment execution")
 
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
-    env = MyEnv.from_docker_image(IMAGE_NAME)
+    env = MyEnv.from_docker_image(IMAGE_NAME) 
 
     try:
         for task_id in TASK_NAMES:
@@ -207,9 +209,9 @@ def main() -> None:
                         break
 
                 # Calculate score: normalize by number of steps
-                if steps_taken > 0 and rewards:
-                    score = sum(rewards) / steps_taken
-                    score = min(max(score, 0.0), 1.0)  # clamp to [0, 1]
+                
+                score = sum(rewards) / MAX_TOTAL_REWARD
+                score = min(max(score, 0.0), 1.0)  # clamp to [0, 1]
                 
                 success = score >= SUCCESS_SCORE_THRESHOLD
 
