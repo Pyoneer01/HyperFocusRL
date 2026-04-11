@@ -159,41 +159,48 @@ The deployed space includes:
 ## Environment Details
 
 ### Action
-**MyAction**: Contains a single field
-- `message` (str) - The message to echo back
+**MyAction**: Contains browser tab switching actions
+- `switch_tab` (str) - The tab to switch to (e.g., "leetcode", "facebook", "home")
+- `stay_time` (int) - How long to stay on the tab in seconds (5-30 range)
 
 ### Observation
-**MyObservation**: Contains the echo response and metadata
-- `echoed_message` (str) - The message echoed back
-- `message_length` (int) - Length of the message
-- `reward` (float) - Reward based on message length (length × 0.1)
-- `done` (bool) - Always False for echo environment
-- `metadata` (dict) - Additional info like step count
+**MyObservation**: Contains current browser state
+- `prev_tab` (str) - The tab the user was on before the current action
+- `current_tab` (str) - The current active tab
+- `time_spent` (int) - Time spent on the current tab in seconds
+- `step_count` (int) - Number of steps taken in the current episode
+- `elapsed_time` (int) - Total time elapsed since episode start in seconds
+- `done` (bool) - Whether the episode has ended
+- `reward` (float) - The reward received for the last action
 
 ### Reward
-The reward is calculated as: `message_length × 0.1`
-- "Hi" → reward: 0.2
-- "Hello, World!" → reward: 1.3
-- Empty message → reward: 0.0
+The reward system encourages productive behavior:
+- **Steady rewards** (per step based on current tab):
+  - Useful tabs (leetcode, geeksforgeeks, w3schools): +0.1
+  - Distracting tabs (facebook, twitter, instagram, netflix, youtube): -0.1
+  - Neutral tabs: 0.0
+- **Switching rewards** (when changing tabs):
+  - Time-based: Leaving useful tab (+0.02 × time_spent), leaving distracting tab (-0.03 × time_spent)
+  - Transition: From distracting to useful (+1.0), from useful to distracting (-1.0)
 
 ## Advanced Usage
 
 ### Connecting to an Existing Server
 
-If you already have a My Env environment server running, you can connect directly:
+If you already have a HyperFocusRL environment server running, you can connect directly:
 
 ```python
 from my_env import MyEnv
 
 # Connect to existing server
-my_envenv = MyEnv(base_url="<ENV_HTTP_URL_HERE>")
+env = MyEnv(base_url="<ENV_HTTP_URL_HERE>")
 
 # Use as normal
-result = my_envenv.reset()
-result = my_envenv.step(MyAction(message="Hello!"))
+result = env.reset()
+result = env.step(MyAction(switch_tab="leetcode", stay_time=20))
 ```
 
-Note: When connecting to an existing server, `my_envenv.close()` will NOT stop the server.
+Note: When connecting to an existing server, `env.close()` will NOT stop the server.
 
 ### Using the Context Manager
 
@@ -205,11 +212,12 @@ from my_env import MyAction, MyEnv
 # Connect with context manager (auto-connects and closes)
 with MyEnv(base_url="http://localhost:8000") as env:
     result = env.reset()
-    print(f"Reset: {result.observation.echoed_message}")
+    print(f"Reset: Current tab: {result.observation.current_tab}")
     # Multiple steps with low latency
-    for msg in ["Hello", "World", "!"]:
-        result = env.step(MyAction(message=msg))
-        print(f"Echoed: {result.observation.echoed_message}")
+    tabs = ["leetcode", "facebook", "home"]
+    for tab in tabs:
+        result = env.step(MyAction(switch_tab=tab, stay_time=15))
+        print(f"Switched to: {result.observation.current_tab}")
 ```
 
 The client uses WebSocket connections for:
@@ -241,9 +249,11 @@ from concurrent.futures import ThreadPoolExecutor
 def run_episode(client_id: int):
     with MyEnv(base_url="http://localhost:8000") as env:
         result = env.reset()
+        total_reward = 0
         for i in range(10):
             result = env.step(MyAction(switch_tab=f"tab_{client_id}", stay_time=i+1))
-        return client_id, result.observation.message_length
+            total_reward += result.reward
+        return client_id, total_reward
 
 # Run 4 episodes concurrently
 with ThreadPoolExecutor(max_workers=4) as executor:
@@ -298,7 +308,7 @@ emoji: 🚀
 colorFrom: red
 colorTo: red
 sdk: docker
-app_port: 8501
+app_port: 8000
 tags:
 - streamlit
 pinned: false
