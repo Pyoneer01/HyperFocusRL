@@ -7,8 +7,9 @@
 """
 My Env Environment Implementation.
 
-A simple test environment that echoes back messages sent to it.
-Perfect for testing HTTP server infrastructure.
+A browser tab management environment for reinforcement learning that simulates
+user focus and productivity. Agents learn optimal strategies for switching
+between productive and distracting tabs, with rewards for focused behavior.
 """
 
 from uuid import uuid4
@@ -24,19 +25,20 @@ except ImportError:
 
 class MyEnvironment(Environment):
     """
-    A simple echo environment that echoes back messages.
+    A browser tab management environment for reinforcement learning.
 
-    This environment is designed for testing the HTTP server infrastructure.
-    It maintains minimal state and simply echoes back whatever message it receives.
+    This environment simulates user focus and productivity by managing browser tabs.
+    Agents learn to switch between productive and distracting tabs, with rewards
+    encouraging focused behavior and penalizing distractions.
 
     Example:
         >>> env = MyEnvironment()
         >>> obs = env.reset()
-        >>> print(obs.echoed_message)  # "My Env environment ready!
+        >>> print(obs.current_tab)  # "home"
         >>>
-        >>> obs = env.step(MyAction(message="Hello"))
-        >>> print(obs.echoed_message)  # "Hello"
-        >>> print(obs.message_length)  # 5
+        >>> obs = env.step(MyAction(switch_tab="leetcode", stay_time=30))
+        >>> print(obs.current_tab)  # "leetcode"
+        >>> print(obs.reward)  # 0.1 (reward for useful tab)
     """
 
     # Enable concurrent WebSocket sessions.
@@ -61,10 +63,10 @@ class MyEnvironment(Environment):
 
     def reset(self) -> MyObservation:
         """
-        Reset the environment.
+        Reset the environment to initial state.
 
         Returns:
-            MyObservation with a ready message
+            MyObservation with initial tab set to "home" and zero time spent
         """
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self._reset_count += 1
@@ -84,13 +86,13 @@ class MyEnvironment(Environment):
 
     def step(self, action: MyAction) -> MyObservation:  # type: ignore[override]
         """
-        Execute a step in the environment by echoing the message.
+        Execute a step in the environment by switching to a new tab.
 
         Args:
-            action: MyAction containing the message to echo
+            action: MyAction containing the tab to switch to and stay time
 
         Returns:
-            MyObservation with the echoed message and its length
+            MyObservation with updated tab state, time spent, and reward
         """
         self._state.step_count += 1
 
