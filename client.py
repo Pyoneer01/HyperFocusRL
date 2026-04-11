@@ -29,24 +29,24 @@ class MyEnv(
         >>> # Connect to a running server
         >>> with MyEnv(base_url="http://localhost:8000") as client:
         ...     result = client.reset()
-        ...     print(result.observation.echoed_message)
+        ...     print(result.observation.current_tab)
         ...
-        ...     result = client.step(MyAction(message="Hello!"))
-        ...     print(result.observation.echoed_message)
+        ...     result = client.step(MyAction(switch_tab="leetcode", stay_time=20))
+        ...     print(result.observation.current_tab)
 
     Example with Docker:
         >>> # Automatically start container and connect
         >>> client = MyEnv.from_docker_image("my_env-env:latest")
         >>> try:
         ...     result = client.reset()
-        ...     result = client.step(MyAction(message="Test"))
+        ...     result = client.step(MyAction(switch_tab="facebook", stay_time=10))
         ... finally:
         ...     client.close()
     """
 
     def _step_payload(self, action: MyAction) -> Dict:
         """
-        Convert MyAction to JSON payload for step message.
+        Convert MyAction to JSON payload for step action.
 
         Args:
             action: MyAction instance

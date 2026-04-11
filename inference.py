@@ -29,6 +29,7 @@ STDOUT FORMAT:
     - Each task should return score in [0, 1]
 """
 
+import asyncio
 import os
 import textwrap
 from typing import List, Optional
@@ -55,7 +56,7 @@ _MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
 MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
 
 # Useful and distracting tabs (for context in LLM prompt)
-USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
+USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools", "scaler")
 DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
 SYSTEM_PROMPT = textwrap.dedent(
@@ -163,13 +164,13 @@ def get_model_action(
         return MyAction(switch_tab="home", stay_time=10)
 
 
-def main() -> None:
+async def main() -> None:
     """Main inference loop for all tasks."""
     if not IMAGE_NAME:
         raise RuntimeError("IMAGE_NAME must be set for Docker-based environment execution")
 
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
-    env = MyEnv.from_docker_image(IMAGE_NAME) 
+    env = await MyEnv.from_docker_image(IMAGE_NAME) 
 
     try:
         for task_id in TASK_NAMES:
@@ -182,7 +183,7 @@ def main() -> None:
             log_start(task=task_id, env=BENCHMARK, model=MODEL_NAME)
 
             try:
-                obs = env.reset()
+                obs = await env.reset()
                 last_reward = 0.0
 
                 for step in range(1, MAX_STEPS_PER_TASK + 1):
@@ -190,7 +191,7 @@ def main() -> None:
                         break
 
                     action = get_model_action(client, obs, step, last_reward, history)
-                    obs = env.step(action)
+                    obs = await env.step(action)
 
                     reward = obs.reward if obs.reward is not None else 0.0
                     done = obs.done
@@ -225,10 +226,10 @@ def main() -> None:
                 print()
     finally:
         try:
-            env.close()
+            await env.close()
         except Exception as exc:
             print(f"[DEBUG] env.close() error: {exc}", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
