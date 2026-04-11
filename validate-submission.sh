@@ -45,8 +45,8 @@ REPO_DIR="${2:-.}"
 if [ -z "$PING_URL" ]; then
   printf "Usage: %s <ping_url> [repo_dir]\n" "$0"
   printf "\n"
-  printf "  ping_url   Your HuggingFace Space URL (e.g. https://your-space.hf.space)\n"
-  printf "  repo_dir   Path to your repo (default: current directory)\n"
+  printf "  ping_url   https://huggingface.co/spaces/codeOrDie007/HyperFocusRL\n"
+  printf "  repo_dir   https://github.com/Pyoneer01/HyperFocusRL\n"
   exit 1
 fi
 
