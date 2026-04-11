@@ -1,89 +1,235 @@
 """
-Baseline inference script for the Environment.
+Inference Script for HyperFocus RL Environment
+===================================
+MANDATORY REQUIREMENTS:
+- Set environment variables before running:
+    API_BASE_URL   The API endpoint for the LLM (default: Hugging Face router)
+    MODEL_NAME     The model identifier to use for inference
+    HF_TOKEN       Your Hugging Face / API key
+    
+- Defaults are set for API_BASE_URL and MODEL_NAME
+    (update to reflect your active inference setup):
+    API_BASE_URL = os.getenv("API_BASE_URL", "<your-active-endpoint>")
+    MODEL_NAME = os.getenv("MODEL_NAME", "<your-active-model>")
 
-Uses a HEURISTIC policy (Focus greedy algorithm) 
-Deterministic, reproducible, fast (~seconds for all 3 tasks).
+STDOUT FORMAT:
+- The script emits exactly three line types to stdout:
+    [START] task=<task_name> env=<benchmark> model=<model_name>
+    [STEP]  step=<n> action=<action_str> reward=<0.00> done=<true|false> error=<msg|null>
+    [END]   success=<true|false> steps=<n> score=<score> rewards=<r1,r2,...,rn>
 
-Output format: [START]/[STEP]/[END].
+  Rules:
+    - One [START] line at episode begin
+    - One [STEP] line per step, immediately after env.step() returns
+    - One [END] line after env.close(), always emitted (even on exception)
+    - reward and rewards formatted to 2 decimal places
+    - done and success are lowercase booleans: true or false
+    - error is the raw error string, or null if none
+    - All fields on a single line with no newlines within a line
+    - Each task should return score in [0, 1]
 """
 
-from __future__ import annotations
+import os
+import textwrap
+from typing import List, Optional
 
-import sys
+from openai import OpenAI
 
-from server.my_env_environment import MyEnvironment
+from client import MyEnv
 from models import MyAction, MyObservation
 
+# Environment configuration
+IMAGE_NAME = os.getenv("IMAGE_NAME")
+API_KEY = os.getenv("HF_TOKEN") or os.getenv("API_KEY")
+API_BASE_URL = os.getenv("API_BASE_URL", "https://router.huggingface.co/v1")
+MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 
-def baseline_policy(obs: MyObservation) -> MyAction:
-    """Heuristic baseline for focus management: avoid distractions, maximize useful time."""
+# Task and environment configuration
+TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard"]
+BENCHMARK = os.getenv("BENCHMARK_NAME", "hyperfocus_env")
+MAX_STEPS_PER_TASK = 10
+TEMPERATURE = 0.7
+MAX_TOKENS = 150
+SUCCESS_SCORE_THRESHOLD = 0.1  # Adjust based on your reward distribution
+_MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
+MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
 
-    USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
-    DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
+# Useful and distracting tabs (for context in LLM prompt)
+USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
+DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
-    current_tab = obs.current_tab
-    time_spent = obs.time_spent
+SYSTEM_PROMPT = textwrap.dedent(
+    """
+    You are an agent controlling a browser for focus management.
+    Your goal is to maximize productive time on useful tabs (leetcode, geeksforgeeks, w3schools)
+    and minimize time on distracting tabs (facebook, twitter, instagram, netflix, youtube).
+    
+    Given the current state, decide which tab to switch to and how long to stay.
+    Respond with exactly two values separated by a comma: <tab_name>,<stay_time_seconds>
+    
+    Example: "leetcode,20"
+    
+    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube
+    Stay time range: 5-30 seconds
+    """
+).strip()
 
-    # Determine category
-    if current_tab in USEFUL_TABS:
-        category = "useful"
-    elif current_tab in DISTRACTING_TABS:
-        category = "distracting"
-    else:
-        category = "neutral"
 
-    # Heuristic decisions
-    if category == "distracting":
-        next_tab = "leetcode"  
-        stay_time = 5
-    elif category == "useful":
-        
-        next_tab = current_tab
-        stay_time = 20  
-    else:  
-        next_tab = "leetcode"
-        stay_time = 10
+def log_start(task: str, env: str, model: str) -> None:
+    """Log episode start."""
+    print(f"[START] task={task} env={env} model={model}", flush=True)
 
-    return MyAction(
-        switch_tab=next_tab,
-        stay_time=stay_time,
+
+def log_step(step: int, action: str, reward: float, done: bool, error: Optional[str]) -> None:
+    """Log step execution."""
+    error_val = error if error else "null"
+    done_val = str(done).lower()
+    print(
+        f"[STEP]  step={step} action={action} reward={reward:.2f} done={done_val} error={error_val}",
+        flush=True,
     )
 
 
-def main():
-    env = MyEnvironment()
+def log_end(success: bool, steps: int, score: float, rewards: List[float]) -> None:
+    """Log episode end."""
+    rewards_str = ",".join(f"{r:.2f}" for r in rewards)
+    print(
+        f"[END]   success={str(success).lower()} steps={steps} score={score:.3f} rewards={rewards_str}",
+        flush=True,
+    )
 
-    for task_id in ["task1_easy", "task2_medium", "task3_hard"]:
-        print(f"[START] task={task_id} env=hyperfocus_env model=heuristic_baseline")
 
-        obs = env.reset()
-        done = False
-        step = 0
-        rewards = []
+def build_user_prompt(obs: MyObservation, step: int, last_reward: float, history: List[str]) -> str:
+    """Build context prompt for LLM decision."""
+    history_block = "\n".join(history[-3:]) if history else "None"
+    return textwrap.dedent(
+        f"""
+        Step: {step}
+        Current tab: {obs.current_tab}
+        Time spent on current tab: {obs.time_spent}s
+        Elapsed episode time: {obs.elapsed_time}s
+        Last reward: {last_reward:.2f}
+        Recent history:
+        {history_block}
+        
+        Decide your next action (tab and stay time).
+        """
+    ).strip()
 
-        while not done and step < 20:
-            action = baseline_policy(obs)
-            obs = env.step(action)
-            done = obs.done
-            reward = obs.reward if obs.reward is not None else 0.0
-            rewards.append(reward)
-            step += 1
 
-            error = "null"  
-            print(
-                f"[STEP]  step={step} action={action.switch_tab} "
-                f"reward={reward:.2f} done={str(done).lower()} error={error}"
-            )
-
-        final_score = rewards[-1] if (done and rewards) else 0.0
-        success = done  
-        rewards_str = ",".join(f"{r:.2f}" for r in rewards)
-
-        print(
-            f"[END]   success={str(success).lower()} steps={step} "
-            f"score={final_score:.2f} rewards={rewards_str}"
+def get_model_action(
+    client: OpenAI, obs: MyObservation, step: int, last_reward: float, history: List[str]
+) -> MyAction:
+    """Get next action from LLM model."""
+    user_prompt = build_user_prompt(obs, step, last_reward, history)
+    try:
+        completion = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=TEMPERATURE,
+            max_tokens=MAX_TOKENS,
+            stream=False,
         )
-        print()
+        response_text = (completion.choices[0].message.content or "").strip()
+        
+        # Parse response format: "tab_name,stay_time"
+        try:
+            parts = response_text.split(",")
+            if len(parts) >= 2:
+                tab = parts[0].strip().lower()
+                stay_time = int(parts[1].strip())
+            else:
+                tab = "home"
+                stay_time = 10
+        except (ValueError, IndexError):
+            tab = "home"
+            stay_time = 10
+        
+        # Validate tab exists
+        valid_tabs = set(USEFUL_TABS) | set(DISTRACTING_TABS) | {"home"}
+        if tab not in valid_tabs:
+            tab = "home"
+        
+        # Clamp stay time
+        stay_time = max(5, min(30, stay_time))
+        
+        return MyAction(switch_tab=tab, stay_time=stay_time)
+        
+    except Exception as exc:
+        print(f"[DEBUG] Model request failed: {exc}", flush=True)
+        return MyAction(switch_tab="home", stay_time=10)
+
+
+def main() -> None:
+    """Main inference loop for all tasks."""
+    client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
+    
+    if not IMAGE_NAME:
+        # Fallback to local my_env server if IMAGE_NAME is not set
+        env = MyEnv(base_url="http://localhost:8000")
+    else:
+        env = MyEnv.from_docker_image(IMAGE_NAME) 
+
+    try:
+        for task_id in TASK_NAMES:
+            history: List[str] = []
+            rewards: List[float] = []
+            steps_taken = 0
+            score = 0.0
+            success = False
+
+            log_start(task=task_id, env=BENCHMARK, model=MODEL_NAME)
+
+            try:
+                obs = env.reset()
+                last_reward = 0.0
+
+                for step in range(1, MAX_STEPS_PER_TASK + 1):
+                    if obs.done:
+                        break
+
+                    action = get_model_action(client, obs, step, last_reward, history)
+                    obs = env.step(action)
+
+                    reward = obs.reward if obs.reward is not None else 0.0
+                    done = obs.done
+                    error = None
+
+                    rewards.append(reward)
+                    steps_taken = step
+                    last_reward = reward
+
+                    action_str = f"{action.switch_tab}({action.stay_time}s)"
+                    log_step(step=step, action=action_str, reward=reward, done=done, error=error)
+
+                    history.append(f"Step {step}: {action_str} -> reward {reward:+.2f}")
+
+                    if done:
+                        break
+
+                # Calculate score: normalize by number of steps
+                
+                score = sum(rewards) / MAX_TOTAL_REWARD
+                score = min(max(score, 0.0), 1.0)  # clamp to [0, 1]
+                
+                success = score >= SUCCESS_SCORE_THRESHOLD
+
+            except Exception as e:
+                print(f"[DEBUG] Episode error: {e}", flush=True)
+                steps_taken = len(rewards)
+                success = False
+
+            finally:
+                log_end(success=success, steps=steps_taken, score=score, rewards=rewards)
+                print()
+    finally:
+        try:
+            env.close()
+        except Exception as exc:
+            print(f"[DEBUG] env.close() error: {exc}", flush=True)
 
 
 if __name__ == "__main__":
