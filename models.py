@@ -17,7 +17,8 @@ from pydantic import Field
 # Tab categories for the browser environment
 USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools", "scaler", "github", "stackoverflow")
 DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube", "discord")
-ALL_TABS = USEFUL_TABS + DISTRACTING_TABS
+NEUTRAL_TABS = ("home","google")
+ALL_TABS = USEFUL_TABS + DISTRACTING_TABS + NEUTRAL_TABS
 
 
 class MyState:
