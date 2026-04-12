@@ -166,7 +166,7 @@ def get_model_action(
 
 async def main() -> None:
     """Main inference loop for all tasks."""
-    env = await MyEnv.from_docker_image(IMAGE_NAME)
+    
 
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
     env = await MyEnv.from_docker_image(IMAGE_NAME) 
