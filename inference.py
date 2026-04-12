@@ -44,6 +44,7 @@ IMAGE_NAME = os.getenv("IMAGE_NAME", "my_env-env:latest")
 API_KEY = os.getenv("API_KEY")
 API_BASE_URL = os.getenv("API_BASE_URL", "https://router.huggingface.co/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
+HF_TOKEN = os.getenv("HF_TOKEN")
 
 # Task and environment configuration
 TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard", "task4_chaos", "task5_realistic"]
