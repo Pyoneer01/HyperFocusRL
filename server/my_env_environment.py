@@ -85,16 +85,16 @@ class MyEnvironment(Environment):
 
 
         if task_id == "task1_easy":
-            self.tabs = ["leetcode", "youtube"]
+            self.tabs = ["home", "google", "leetcode", "youtube"]
 
         elif task_id == "task2_medium":
-            self.tabs = ["leetcode", "gfg", "youtube", "instagram"]
+            self.tabs = ["home", "google", "leetcode", "gfg", "youtube", "instagram"]
 
         elif task_id == "task3_switching":
-            self.tabs = ["leetcode", "gfg", "youtube", "instagram", "twitter"]
+            self.tabs = ["home", "google", "leetcode", "gfg", "youtube", "instagram", "twitter"]
 
         elif task_id == "task4_chaos": #objective is to recover from distractions that the agent did not choose, simulating real-world unpredictability
-            self.tabs = ["leetcode", "gfg", "w3schools", "youtube", "instagram", "twitter"]
+            self.tabs = ["home", "google", "leetcode", "gfg", "w3schools", "youtube", "instagram", "twitter"]
             self.volatility = 0.3
             self.enable_random_events = True
 
