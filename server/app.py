@@ -56,8 +56,6 @@ async def reset_handler(
     body: Optional[Dict[str, Any]] = Body(default=None),
 ) -> Dict[str, Any]:
     """Reset the environment to a new episode."""
-    body = body or {}
-    task_id = body.get("task_id", "task1_easy")
 
     loop = asyncio.get_event_loop()
     observation = await loop.run_in_executor(
