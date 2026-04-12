@@ -146,7 +146,6 @@ class MyEnvironment(Environment):
         current_tab_cat: str,
         time_spent: float,
         switched: bool,
-        action: str = ""
     ) -> float:
 
         reward = 0.0
@@ -158,11 +157,12 @@ class MyEnvironment(Environment):
             reward -= 0.1
         
         if switched:
-            #time based reward 
+            #time based reward (converted to minutes for realism)
+            minutes_spent = time_spent / 60.0
             if prev_tab_cat == "useful":
-                reward += 0.02 * time_spent
+                reward += 0.02 * minutes_spent
             elif prev_tab_cat == "distracting":
-                reward -= 0.03 * time_spent
+                reward -= 0.03 * minutes_spent
 
             #reward based on transition
             if prev_tab_cat == "distracting" and current_tab_cat == "useful":
