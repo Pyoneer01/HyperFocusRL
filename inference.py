@@ -40,7 +40,7 @@ from client import MyEnv
 from models import MyAction, MyObservation
 
 # Environment configuration
-IMAGE_NAME = os.getenv("IMAGE_NAME")
+IMAGE_NAME = os.getenv("IMAGE_NAME", "my_env-env:latest")
 API_KEY = os.getenv("HF_TOKEN") or os.getenv("API_KEY")
 API_BASE_URL = os.getenv("API_BASE_URL", "https://router.huggingface.co/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
@@ -166,8 +166,7 @@ def get_model_action(
 
 async def main() -> None:
     """Main inference loop for all tasks."""
-    if not IMAGE_NAME:
-        raise RuntimeError("IMAGE_NAME must be set for Docker-based environment execution")
+    env = await MyEnv.from_docker_image(IMAGE_NAME)
 
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
     env = await MyEnv.from_docker_image(IMAGE_NAME) 
