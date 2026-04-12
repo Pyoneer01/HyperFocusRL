@@ -147,7 +147,7 @@ openenv push --private
 openenv push --repo-id my-org/my-env --base-image custom-base:latest --private
 ```
 
-After deployment, your space will be available at:
+After deployment, my space will be available at:
 `https://huggingface.co/spaces/codeOrDie007/HyperFocusRL`
 
 The deployed space includes:
