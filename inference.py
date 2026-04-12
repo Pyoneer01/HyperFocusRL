@@ -69,7 +69,7 @@ SYSTEM_PROMPT = textwrap.dedent(
     
     Example: "leetcode,20"
     
-    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube, scaler
+    Available tabs: home, google, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube, scaler, github, stackoverflow, discord
     Stay time range: 30-1800 seconds (0.5 to 30 minutes)
     """
 ).strip()
@@ -208,10 +208,9 @@ async def main() -> None:
                     if done:
                         break
 
-                # Calculate score: normalize by number of steps
-                
+                # Calculate score: normalize by number of steps and clamp to [0, 1]
                 score = sum(rewards) / max(len(rewards), 1)
-                score = min(max(score, 0.0), 1.0)  # clamp to [0, 1]
+                score = min(max(score, 0.0), 1.0)  
                 
                 success = score >= SUCCESS_SCORE_THRESHOLD
 

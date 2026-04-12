@@ -99,7 +99,7 @@ class MyEnvironment(Environment):
             self.enable_random_events = True
 
         elif task_id == "task5_realistic":
-            self.tabs = random.sample(ALL_TABS, k=6)
+            self.tabs = ALL_TABS
             self.enable_fatigue = True
 
         return MyObservation(
