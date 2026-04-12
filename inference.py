@@ -41,7 +41,7 @@ from models import MyAction, MyObservation, USEFUL_TABS, DISTRACTING_TABS
 
 # Environment configuration
 IMAGE_NAME = os.getenv("IMAGE_NAME", "my_env-env:latest")
-API_KEY = os.getenv("API_KEY") or os.getenv("HF_TOKEN") 
+API_KEY = os.getenv("API_KEY")
 API_BASE_URL = os.getenv("API_BASE_URL", "https://router.huggingface.co/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 
@@ -49,11 +49,9 @@ MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard", "task4_chaos", "task5_realistic"]
 BENCHMARK = os.getenv("BENCHMARK_NAME", "hyperfocus_env")
 MAX_STEPS_PER_TASK = 10
-TEMPERATURE = 0.7
+TEMPERATURE = 0.4
 MAX_TOKENS = 150
-SUCCESS_SCORE_THRESHOLD = 0.1  # Adjust based on your reward distribution
-_MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
-MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
+SUCCESS_SCORE_THRESHOLD = 0.2  # Adjust based on your reward distribution
 
 
 SYSTEM_PROMPT = textwrap.dedent(
@@ -110,7 +108,7 @@ def build_user_prompt(obs: MyObservation, step: int, last_reward: float, history
         Time spent on current tab: {obs.time_spent}s
         Elapsed episode time: {obs.elapsed_time}s
         Last reward: {last_reward:.2f}
-        Avalible tabs: {obs.available_tabs}
+        Available tabs: {obs.available_tabs}
         Recent history:
         {history_block}
         
@@ -150,24 +148,24 @@ def get_model_action(
             tab = "home"
             stay_time = 10
         
-        # Validate tab exists
-        valid_tabs = set(USEFUL_TABS) | set(DISTRACTING_TABS) | {"home"}
+        #Union of valid tabs and default home tab
+
+        valid_tabs = set(obs.available_tabs) | {"home"}
         if tab not in valid_tabs:
             tab = "home"
         
         # Clamp stay time
-        stay_time = max(5, min(30, stay_time))
+        stay_time = max(30, min(1800, stay_time))
         
         return MyAction(switch_tab=tab, stay_time=stay_time)
         
     except Exception as exc:
         print(f"[DEBUG] Model request failed: {exc}", flush=True)
-        return MyAction(switch_tab="home", stay_time=10)
+        return MyAction(switch_tab="leetcode", stay_time=300)
 
 
 async def main() -> None:
     """Main inference loop for all tasks."""
-    env = await MyEnv.from_docker_image(IMAGE_NAME)
 
     client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
     env = await MyEnv.from_docker_image(IMAGE_NAME) 
@@ -211,7 +209,7 @@ async def main() -> None:
 
                 # Calculate score: normalize by number of steps
                 
-                score = sum(rewards) / MAX_TOTAL_REWARD
+                score = sum(rewards) / max(len(rewards), 1)
                 score = min(max(score, 0.0), 1.0)  # clamp to [0, 1]
                 
                 success = score >= SUCCESS_SCORE_THRESHOLD

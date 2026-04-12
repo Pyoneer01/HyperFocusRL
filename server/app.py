@@ -24,10 +24,10 @@ from fastapi import Body
 from openenv.core.env_server.http_server import create_app
 
 try:
-    from ..models import MyAction, MyObservation
+    from ..models import MyAction, MyObservation, USEFUL_TABS, DISTRACTING_TABS, ALL_TABS
     from .my_env_environment import MyEnvironment
 except (ModuleNotFoundError, ImportError):
-    from models import MyAction, MyObservation
+    from models import MyAction, MyObservation, USEFUL_TABS, DISTRACTING_TABS, ALL_TABS
     from server.my_env_environment import MyEnvironment
 
 logger = logging.getLogger(__name__)
@@ -43,11 +43,6 @@ app = create_app(
     max_concurrent_envs=1,
 )
 
-# ---------------
-
-# ---------------------------------------------------------------------------
-# Singleton environment for stateful HTTP endpoints
-# ---------------------------------------------------------------------------
 _env: MyEnvironment = MyEnvironment()
 
 
@@ -57,9 +52,11 @@ async def reset_handler(
 ) -> Dict[str, Any]:
     """Reset the environment to a new episode."""
     tasks = ["task1_easy", "task2_medium", "task3_switching", "task4_chaos", "task5_realistic"]
-    loop = asyncio.get_event_loop()
+    task_index = _env.internal_state.reset_count % len(tasks)
+    task_id = tasks[task_index]
+    loop = asyncio.get_running_loop()
     observation = await loop.run_in_executor(
-        None, lambda: _env.reset(task_id=tasks[_env.internal_state.reset_count % len(tasks)])
+        None, lambda: _env.reset(task_id=task_id)
     )
 
     obs_dict = (
@@ -98,7 +95,7 @@ async def step_handler(
             "reward": -1.0,
         }
 
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     observation = await loop.run_in_executor(None, _env.step, action)
 
     obs_dict = (
