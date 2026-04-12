@@ -14,6 +14,11 @@ from openenv.core.env_server.types import Action, Observation
 from pydantic import Field
 
 
+# Tab categories for the browser environment
+USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools", "scaler")
+DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
+
+
 class MyState:
     """Internal state for the My Env environment."""
     

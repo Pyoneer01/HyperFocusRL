@@ -18,7 +18,7 @@ from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
 
 try:
-    from ..models import MyAction, MyObservation, MyState
+    from ..models import MyAction, MyObservation, MyState, USEFUL_TABS, DISTRACTING_TABS
 except ImportError:
     from models import MyAction, MyObservation, MyState
 
@@ -49,8 +49,6 @@ class MyEnvironment(Environment):
     SUPPORTS_CONCURRENT_SESSIONS: bool = True
     MAX_STEPS: int = 50
     STEP_SECONDS: int = 10
-    USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools", "scaler")
-    DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
     def __init__(self):
         """Initialize the my_env environment."""
@@ -106,8 +104,8 @@ class MyEnvironment(Environment):
         if switched:
             self.internal_state.time_on_current = 0
 
-        prev_cat = "useful" if prev_tab in self.USEFUL_TABS else "distracting" if prev_tab in self.DISTRACTING_TABS else "neutral"
-        curr_cat = "useful" if self.internal_state.current_tab in self.USEFUL_TABS else "distracting" if self.internal_state.current_tab in self.DISTRACTING_TABS else "neutral"
+        prev_cat = "useful" if prev_tab in USEFUL_TABS else "distracting" if prev_tab in DISTRACTING_TABS else "neutral"
+        curr_cat = "useful" if self.internal_state.current_tab in USEFUL_TABS else "distracting" if self.internal_state.current_tab in DISTRACTING_TABS else "neutral"
 
         reward = reward = self.compute_reward(
             prev_tab_cat = prev_cat,
