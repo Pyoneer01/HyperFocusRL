@@ -46,7 +46,7 @@ API_BASE_URL = os.getenv("API_BASE_URL", "https://router.huggingface.co/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
 
 # Task and environment configuration
-TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard"]
+TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard", "task4_chaos", "task5_realistic"]
 BENCHMARK = os.getenv("BENCHMARK_NAME", "hyperfocus_env")
 MAX_STEPS_PER_TASK = 10
 TEMPERATURE = 0.7
@@ -59,9 +59,12 @@ MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
 SYSTEM_PROMPT = textwrap.dedent(
     """
     You are an agent controlling a browser for focus management.
-    Your goal is to maximize productive time on useful tabs (leetcode, geeksforgeeks, w3schools)
-    and minimize time on distracting tabs (facebook, twitter, instagram, netflix, youtube).
+    Your goal is to maximize productive time on useful tabs (leetcode, geeksforgeeks, w3schools, scaler, github, stackoverflow)
+    and minimize time on distracting tabs (facebook, twitter, instagram, netflix, youtube, discord)
     
+    You can only switch to tabs available in the observation, specified by the user prompt.
+    Switching to useful tabs gives a positive reward, while switching to distracting tabs gives a negative reward.
+
     Given the current state, decide which tab to switch to and how long to stay.
     Respond with exactly two values separated by a comma: <tab_name>,<stay_time_seconds>
     
@@ -107,6 +110,7 @@ def build_user_prompt(obs: MyObservation, step: int, last_reward: float, history
         Time spent on current tab: {obs.time_spent}s
         Elapsed episode time: {obs.elapsed_time}s
         Last reward: {last_reward:.2f}
+        Avalible tabs: {obs.available_tabs}
         Recent history:
         {history_block}
         
@@ -179,7 +183,7 @@ async def main() -> None:
             log_start(task=task_id, env=BENCHMARK, model=MODEL_NAME)
 
             try:
-                obs = await env.reset()
+                obs = await env.reset(task=task_id)
                 last_reward = 0.0
 
                 for step in range(1, MAX_STEPS_PER_TASK + 1):

@@ -16,9 +16,10 @@ from uuid import uuid4
 
 from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
+import random
 
 try:
-    from ..models import MyAction, MyObservation, MyState, USEFUL_TABS, DISTRACTING_TABS
+    from ..models import MyAction, MyObservation, MyState, USEFUL_TABS, DISTRACTING_TABS, ALL_TABS
 except ImportError:
     from models import MyAction, MyObservation, MyState
 
@@ -38,7 +39,7 @@ class MyEnvironment(Environment):
         >>>
         >>> obs = env.step(MyAction(switch_tab="leetcode", stay_time=30))
         >>> print(obs.current_tab)  # "leetcode"
-        >>> print(obs.reward)  # 0.1 (reward for useful tab)
+        >>> print(obs.reward)  # 0.1 (reward for productive tab)
     """
 
     # Enable concurrent WebSocket sessions.
@@ -54,8 +55,12 @@ class MyEnvironment(Environment):
         """Initialize the my_env environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self.internal_state = MyState()
+        self.tabs = list(ALL_TABS)  # default tabs, can be overridden by task
+        self.enable_random_events = False
+        self.focus_streak = 0
+        self.volatility = 0.0 # stable value for random events, can be increased for more chaos
 
-    def reset(self) -> MyObservation:
+    def reset(self, task_id: str) -> MyObservation:
         """
         Reset the environment.
 
@@ -65,15 +70,39 @@ class MyEnvironment(Environment):
         self._state = State(episode_id=str(uuid4()), step_count=0)
         self.internal_state.reset_count += 1
         self.internal_state.current_tab = "home"
-        self.internal_state.time_on_current = 0
-        self.internal_state.elapsed_time = 0
+        self.internal_state.time_on_current = 0.0
+        self.internal_state.elapsed_time = 0.0
         self.internal_state.step_seconds = self.STEP_SECONDS
+        self.enable_random_events = False
+        self.enable_fatigue = False
+        self.focus_streak = 0
+        self.volatility = 0.0
+
+        if task_id == "task1_easy":
+            self.tabs = ["leetcode", "youtube"]
+
+        elif task_id == "task2_medium":
+            self.tabs = ["leetcode", "gfg", "youtube", "instagram"]
+
+        elif task_id == "task3_switching":
+            self.tabs = ["leetcode", "gfg", "youtube", "instagram", "twitter"]
+
+        elif task_id == "task4_chaos": #objective is to recover from distractions that the agent did not choose, simulating real-world unpredictability
+            self.tabs = ["leetcode", "gfg", "w3schools", "youtube", "instagram", "twitter"]
+            self.volatility = 0.3
+            self.enable_random_events = True
+
+        elif task_id == "task5_realistic":
+            self.tabs = random.sample(ALL_TABS, k=6)
+            self.enable_fatigue = True
 
         return MyObservation(
             current_tab="home",
             time_spent=0,
             step_count=self._state.step_count,
             elapsed_time=self.internal_state.elapsed_time,
+            prev_tab="home",
+            available_tabs=tuple(self.tabs),
             done=False,
             reward=0.0,
         )
@@ -104,13 +133,32 @@ class MyEnvironment(Environment):
         if switched:
             self.internal_state.time_on_current = 0
 
-        prev_cat = "useful" if prev_tab in USEFUL_TABS else "distracting" if prev_tab in DISTRACTING_TABS else "neutral"
-        curr_cat = "useful" if self.internal_state.current_tab in USEFUL_TABS else "distracting" if self.internal_state.current_tab in DISTRACTING_TABS else "neutral"
+        event = self.apply_random_event()
+        if event:
+            if event["type"] == "forced_switch":
+                self.internal_state.current_tab = event["new_tab"]
 
-        reward = reward = self.compute_reward(
+            elif event["type"] == "time_cut":
+                prev_time *= float(event["reduction"])
+
+        prev_cat = "productive" if prev_tab in USEFUL_TABS else "distracting" if prev_tab in DISTRACTING_TABS else "neutral"
+        
+        if(self.internal_state.current_tab in USEFUL_TABS):
+            curr_cat = "productive"
+            self.focus_streak += 1
+        elif(self.internal_state.current_tab in DISTRACTING_TABS):
+            curr_cat = "distracting"
+            self.focus_streak = 0
+        else:
+            curr_cat = "neutral"
+            self.focus_streak = 0
+        
+        prev_time = self.apply_fatigue(prev_time, curr_cat) 
+
+        reward = self.compute_reward(
             prev_tab_cat = prev_cat,
             current_tab_cat = curr_cat,
-            time_spent = prev_time,
+            time_spent = prev_time,  #type: ignore
             switched = switched
         )
 
@@ -125,6 +173,7 @@ class MyEnvironment(Environment):
             step_count=self._state.step_count,
             elapsed_time=self.internal_state.elapsed_time,
             done=done,
+            available_tabs=tuple(self.tabs),
             reward=reward,
             metadata={"current_tab": self.internal_state.current_tab, "time_spent": self.internal_state.time_on_current, "step": self._state.step_count},
         )
@@ -189,3 +238,35 @@ class MyEnvironment(Environment):
         reward = max(min(reward, 10.0), -10.0)
 
         return reward
+    
+    def apply_random_event(self):
+
+        if random.random() < self.volatility and self.enable_random_events:
+
+            event_type = random.choice([
+                "forced_switch",
+                "time_cut",
+            ])
+
+            if event_type == "forced_switch":
+                return {
+                    "type": "forced_switch",
+                    "new_tab": random.choice(self.tabs)
+                }
+
+            elif event_type == "time_cut":
+                return {
+                    "type": "time_cut",
+                    "reduction": random.uniform(0.3, 0.7)
+                }
+
+        return None
+
+    def apply_fatigue(self, time_spent: float, current_cat: str) -> float:
+
+        if current_cat == "productive" and self.enable_fatigue:
+            # fatigue increases with streak
+            fatigue_factor = max(0.5, 1 - (self.focus_streak * 0.05))
+            return time_spent * fatigue_factor
+
+        return time_spent

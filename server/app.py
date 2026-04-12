@@ -56,10 +56,10 @@ async def reset_handler(
     body: Optional[Dict[str, Any]] = Body(default=None),
 ) -> Dict[str, Any]:
     """Reset the environment to a new episode."""
-
+    tasks = ["task1_easy", "task2_medium", "task3_switching", "task4_chaos", "task5_realistic"]
     loop = asyncio.get_event_loop()
     observation = await loop.run_in_executor(
-        None, lambda: _env.reset()
+        None, lambda: _env.reset(task_id=tasks[_env.internal_state.reset_count % len(tasks)])
     )
 
     obs_dict = (
