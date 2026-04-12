@@ -139,33 +139,53 @@ class MyEnvironment(Environment):
         """
         return self._state
     
-    def compute_reward(self,
+    def compute_reward(
+        self,
         prev_tab_cat: str,
         current_tab_cat: str,
         time_spent: float,
         switched: bool,
     ) -> float:
-
         reward = 0.0
 
-        # Steady reward based on current tab category
-        if current_tab_cat == "useful":
-            reward += 0.1
-        elif current_tab_cat == "distracting":
-            reward -= 0.1
-        
-        if switched:
-            #time based reward (converted to minutes for realism)
-            minutes_spent = time_spent / 60.0
-            if prev_tab_cat == "useful":
-                reward += 0.02 * minutes_spent
-            elif prev_tab_cat == "distracting":
-                reward -= 0.03 * minutes_spent
+        # 1. Base reward (tab type)
 
-            #reward based on transition
-            if prev_tab_cat == "distracting" and current_tab_cat == "useful":
-                reward += 0.3
-            elif prev_tab_cat == "useful" and current_tab_cat == "distracting":
-                reward -= 0.3
-        
+        if current_tab_cat == "productive":
+            reward += 2.0
+        elif current_tab_cat == "distracting":
+            reward -= 3.0
+        else:  # neutral (home, etc.)
+            reward += 0.5
+
+        # 2. Time-based reward (encourage longer focus on productive tabs, discourage lingering on distractions)
+        if current_tab_cat == "productive":
+            reward += 0.12 * time_spent   # encourage longer focus
+        elif current_tab_cat == "distracting":
+            reward -= 0.18 * time_spent   # strongly punish wasting time
+
+        # 3. Switching penalty to discourage tab hopping, focus is affected by frequent switching
+        if switched:
+            reward -= 0.6 
+
+        # 4. Directional bonus/penalty
+        # Reward moving from distraction → productive
+        if prev_tab_cat == "distracting" and current_tab_cat == "productive":
+            reward += 2.5
+
+        # Penalize moving from productive → distracting
+        if prev_tab_cat == "productive" and current_tab_cat == "distracting":
+            reward -= 3.5
+
+
+        # 5. Consistency bonus (implicit streak)
+        if prev_tab_cat == "productive" and current_tab_cat == "productive":
+            reward += 1.0  # staying focused is good
+
+        # 6. Anti-idle / anti-exploit measures
+        if time_spent < 10:
+            reward -= 0.5  # discourage very short actions
+
+        # Clamp reward (stability for training + fairness)
+        reward = max(min(reward, 10.0), -10.0)
+
         return reward
