@@ -41,10 +41,11 @@ from models import MyAction, MyObservation, USEFUL_TABS, DISTRACTING_TABS
 
 # Environment configuration
 IMAGE_NAME = os.getenv("IMAGE_NAME", "my_env-env:latest")
-API_KEY = os.getenv("API_KEY")
-API_BASE_URL = os.getenv("API_BASE_URL")
-MODEL_NAME = os.getenv("MODEL_NAME", "Qwen/Qwen2.5-72B-Instruct")
-HF_TOKEN = os.getenv("HF_TOKEN")
+
+API_KEY = os.environ["API_KEY"]
+API_BASE_URL = os.environ["API_BASE_URL"]
+MODEL_NAME = os.environ["MODEL_NAME"]
+HF_TOKEN = os.environ("HF_TOKEN")
 
 # Task and environment configuration
 TASK_NAMES = ["task1_easy", "task2_medium", "task3_hard", "task4_chaos", "task5_realistic"]
