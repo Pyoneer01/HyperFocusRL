@@ -14,6 +14,17 @@ from openenv.core.env_server.types import Action, Observation
 from pydantic import Field
 
 
+class MyState:
+    """Internal state for the My Env environment."""
+    
+    def __init__(self):
+        self.reset_count = 0
+        self.current_tab = "home"
+        self.time_on_current = 0
+        self.elapsed_time = 0
+        self.step_seconds = 10  # initial step duration, can be overridden by action
+
+
 class MyAction(Action):
     
 

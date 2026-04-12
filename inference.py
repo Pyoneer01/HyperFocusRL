@@ -70,8 +70,8 @@ SYSTEM_PROMPT = textwrap.dedent(
     
     Example: "leetcode,20"
     
-    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube
-    Stay time range: 5-30 seconds
+    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube, scaler
+    Stay time range: 30-300 seconds
     """
 ).strip()
 
