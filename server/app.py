@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, Dict, Optional
+import uvicorn
 
 from fastapi import Body
 from openenv.core.env_server.http_server import create_app
@@ -119,15 +120,10 @@ async def step_handler(
 async def state_handler() -> Dict[str, Any]:
     """Return the current internal environment state."""
     state = _env.state
-    return (
-        state.model_dump()
-        if hasattr(state, "model_dump")
-        else state.__dict__
-    )
+    return dict(state)
 
 
 def main():
-    import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
 
 
