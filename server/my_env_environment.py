@@ -18,9 +18,9 @@ from openenv.core.env_server.interfaces import Environment
 from openenv.core.env_server.types import State
 
 try:
-    from ..models import MyAction, MyObservation
+    from ..models import MyAction, MyObservation, MyState, USEFUL_TABS, DISTRACTING_TABS
 except ImportError:
-    from models import MyAction, MyObservation
+    from models import MyAction, MyObservation, MyState
 
 
 class MyEnvironment(Environment):
@@ -49,17 +49,11 @@ class MyEnvironment(Environment):
     SUPPORTS_CONCURRENT_SESSIONS: bool = True
     MAX_STEPS: int = 50
     STEP_SECONDS: int = 10
-    USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools")
-    DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
     def __init__(self):
         """Initialize the my_env environment."""
         self._state = State(episode_id=str(uuid4()), step_count=0)
-        self._reset_count = 0
-        self.current_tab = "home"
-        self.time_on_current = 0
-        self.elapsed_time = 0    #time since beginning of episode
-        self.step_seconds = self.STEP_SECONDS # initial step duration, can be overridden by action
+        self.internal_state = MyState()
 
     def reset(self) -> MyObservation:
         """
@@ -69,17 +63,17 @@ class MyEnvironment(Environment):
             MyObservation with initial tab set to "home" and zero time spent
         """
         self._state = State(episode_id=str(uuid4()), step_count=0)
-        self._reset_count += 1
-        self.current_tab = "home"
-        self.time_on_current = 0
-        self.elapsed_time = 0
-        self.step_seconds = self.STEP_SECONDS
+        self.internal_state.reset_count += 1
+        self.internal_state.current_tab = "home"
+        self.internal_state.time_on_current = 0
+        self.internal_state.elapsed_time = 0
+        self.internal_state.step_seconds = self.STEP_SECONDS
 
         return MyObservation(
             current_tab="home",
             time_spent=0,
             step_count=self._state.step_count,
-            elapsed_time=self.elapsed_time,
+            elapsed_time=self.internal_state.elapsed_time,
             done=False,
             reward=0.0,
         )
@@ -96,23 +90,22 @@ class MyEnvironment(Environment):
         """
         self._state.step_count += 1
 
-        self.time_on_current += self.step_seconds
-        self.elapsed_time += self.step_seconds
+        self.internal_state.time_on_current += self.internal_state.step_seconds
+        self.internal_state.elapsed_time += self.internal_state.step_seconds
 
-        print(self.current_tab)
-        prev_tab = self.current_tab
-        prev_time = self.time_on_current
+        prev_tab = self.internal_state.current_tab
+        prev_time = self.internal_state.time_on_current
 
         next_tab = action.switch_tab
-        switched = next_tab != self.current_tab
-        self.step_seconds = getattr(action, "stay_time", self.STEP_SECONDS) # step duration for next tab, fallback is default STEP_SECONDS
-        self.current_tab = next_tab
+        switched = next_tab != self.internal_state.current_tab
+        self.internal_state.step_seconds = getattr(action, "stay_time", self.STEP_SECONDS) # step duration for next tab, fallback is default STEP_SECONDS
+        self.internal_state.current_tab = next_tab
 
         if switched:
-            self.time_on_current = 0
+            self.internal_state.time_on_current = 0
 
-        prev_cat = "useful" if prev_tab in self.USEFUL_TABS else "distracting" if prev_tab in self.DISTRACTING_TABS else "neutral"
-        curr_cat = "useful" if self.current_tab in self.USEFUL_TABS else "distracting" if self.current_tab in self.DISTRACTING_TABS else "neutral"
+        prev_cat = "useful" if prev_tab in USEFUL_TABS else "distracting" if prev_tab in DISTRACTING_TABS else "neutral"
+        curr_cat = "useful" if self.internal_state.current_tab in USEFUL_TABS else "distracting" if self.internal_state.current_tab in DISTRACTING_TABS else "neutral"
 
         reward = reward = self.compute_reward(
             prev_tab_cat = prev_cat,
@@ -123,17 +116,17 @@ class MyEnvironment(Environment):
 
         done = self._state.step_count >= self.MAX_STEPS
         
-        print(self._state.step_count, self.time_on_current)
+        print(self._state.step_count, self.internal_state.time_on_current, self.internal_state.current_tab, prev_tab, reward, done, flush=True)
 
         return MyObservation(
             prev_tab=prev_tab,
-            current_tab=self.current_tab,
-            time_spent=self.time_on_current,
+            current_tab=self.internal_state.current_tab,
+            time_spent=self.internal_state.time_on_current,
             step_count=self._state.step_count,
-            elapsed_time=self.elapsed_time,
+            elapsed_time=self.internal_state.elapsed_time,
             done=done,
             reward=reward,
-            metadata={"current_tab": self.current_tab, "time_spent": self.time_on_current, "step": self._state.step_count},
+            metadata={"current_tab": self.internal_state.current_tab, "time_spent": self.internal_state.time_on_current, "step": self._state.step_count},
         )
 
     @property
@@ -151,7 +144,6 @@ class MyEnvironment(Environment):
         current_tab_cat: str,
         time_spent: float,
         switched: bool,
-        action: str = ""
     ) -> float:
 
         reward = 0.0
@@ -163,11 +155,12 @@ class MyEnvironment(Environment):
             reward -= 0.1
         
         if switched:
-            #time based reward 
+            #time based reward (converted to minutes for realism)
+            minutes_spent = time_spent / 60.0
             if prev_tab_cat == "useful":
-                reward += 0.02 * time_spent
+                reward += 0.02 * minutes_spent
             elif prev_tab_cat == "distracting":
-                reward -= 0.03 * time_spent
+                reward -= 0.03 * minutes_spent
 
             #reward based on transition
             if prev_tab_cat == "distracting" and current_tab_cat == "useful":

@@ -37,7 +37,7 @@ from typing import List, Optional
 from openai import OpenAI
 
 from client import MyEnv
-from models import MyAction, MyObservation
+from models import MyAction, MyObservation, USEFUL_TABS, DISTRACTING_TABS
 
 # Environment configuration
 IMAGE_NAME = os.getenv("IMAGE_NAME", "my_env-env:latest")
@@ -55,9 +55,6 @@ SUCCESS_SCORE_THRESHOLD = 0.1  # Adjust based on your reward distribution
 _MAX_REWARD_PER_STEP = MAX_TOKENS * 0.1
 MAX_TOTAL_REWARD = MAX_STEPS_PER_TASK * _MAX_REWARD_PER_STEP
 
-# Useful and distracting tabs (for context in LLM prompt)
-USEFUL_TABS = ("leetcode", "geeksforgeeks", "w3schools", "scaler")
-DISTRACTING_TABS = ("facebook", "twitter", "instagram", "netflix", "youtube")
 
 SYSTEM_PROMPT = textwrap.dedent(
     """
@@ -70,8 +67,8 @@ SYSTEM_PROMPT = textwrap.dedent(
     
     Example: "leetcode,20"
     
-    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube
-    Stay time range: 5-30 seconds
+    Available tabs: home, leetcode, geeksforgeeks, w3schools, facebook, twitter, instagram, netflix, youtube, scaler
+    Stay time range: 30-1800 seconds (0.5 to 30 minutes)
     """
 ).strip()
 
