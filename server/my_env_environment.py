@@ -164,8 +164,8 @@ class MyEnvironment(Environment):
 
             #reward based on transition
             if prev_tab_cat == "distracting" and current_tab_cat == "useful":
-                reward += 1.0
+                reward += 0.3
             elif prev_tab_cat == "useful" and current_tab_cat == "distracting":
-                reward -= 1.0
+                reward -= 0.3
         
         return reward
